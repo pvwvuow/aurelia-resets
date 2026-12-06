@@ -1,28 +1,50 @@
+<p align="center"><img src="docs/img/cover.jpg" alt="Reset Timers & Reminders: Aurelia" width="100%"></p>
+
 # Reset Timers & Reminders: Aurelia
 
-When is the reset, what did I already do today, and on which alt? One small window with a live
-countdown, a checklist per character, reminders, lockouts of all alts and holidays. Part of the
-Aurelia family: plain, fast, no libraries.
+<img src="docs/img/poster.jpg" alt="poster" width="280" align="right">
 
-## What it does
+**Never miss a reset again.**
 
-- **Countdown** to the daily and weekly reset (also in the minimap button tooltip).
-- **Checklist**: daily or weekly items that untick themselves at the reset, tracked per
-  character ("2 of 5 characters").
-- **Reminders**: in N minutes, every day at 18:30, every Thursday at 20:00, at the daily or
-  weekly reset, or at every login, for all characters or one. Raid-warning text plus a sound.
-- **Lockouts**: saved raids and dungeons of every character, with progress and time to reset.
-- **Holidays**: what starts in the next two weeks, from the in-game calendar.
+The town clock of your account: countdowns to the daily and weekly reset, a checklist for every
+character that unticks itself, reminders that find you even after you were offline, and the lockouts
+of all your alts.
+
+## Features
+
+- Live **countdown** to the daily and weekly reset, right on the minimap button
+- A **checklist per character** that unticks itself at the reset: dailies, weeklies, cooldowns, and
+  how many of your alts already did each one
+- **Reminders**: in 25 minutes, every day at 18:30, every Thursday at 20:00, at the reset or at every
+  login. Raid-warning text and a sound; missed while offline, shown at login
+- **Lockouts of every alt**, with boss progress and time to reset
+- **Holidays** of the next two weeks from the in-game calendar
 
 ## Commands
 
-- `/resets` open the window (also the minimap button and the Retail addon compartment)
-- `/resets when` time to the daily and weekly reset
-- `/resets in 25 Take the bread out` quick reminder
-- `/resets daily <text>`, `/resets weekly <text>` add to the checklist
-- `/resets minimap` minimap button on/off
+| command | does |
+|---|---|
+| `/resets` | opens the window |
+| `/resets in 25 <text>` | a quick timer |
 
-The weekly reset comes from the game on Retail and from your region elsewhere (Americas
-Tuesday, Europe Wednesday, Asia Thursday). You can pick the day by hand in the window.
+## Game versions
 
-MIT licensed. Source: https://github.com/pvwvuow/aurelia-resets
+Retail, Classic Era, the Anniversary and progression Classic realms, and WoW Forever, from one zip.
+
+## Install
+
+CurseForge app, or unzip into `World of Warcraft/<flavor>/Interface/AddOns/`.
+
+<br clear="right">
+
+---
+
+<img src="docs/img/aurelia-logo.png" alt="Aurelia" width="88" align="left">
+
+**Aurelia** is a small family of quiet, well-made addons: Mouse Cursor, Emote Wheel, Bag Notebook,
+Alt Tracker, Addon Profiler, Reset Timers, Recipe Tracker and Character Journal.
+One look, no libraries, no clutter.
+
+<br clear="left">
+
+MIT license.
