@@ -16,14 +16,35 @@ local db, cur
 ns.DAYS = { "Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday" }
 
 -- resets -------------------------------------------------------------------------------------
+local function ValidDaily(s)
+  s = tonumber(s)
+  if s and s > 0 and s <= 86400 then return s end
+end
+
+-- Seconds to the daily reset. Right after login GetQuestResetTime can answer with a timestamp
+-- instead of a countdown; that is never used. The last good answer is kept (as the time of the
+-- reset) so a client that answers late still shows the right countdown.
 function ns.SecsDaily()
+  local now = time()
   local s
-  if C_DateAndTime and C_DateAndTime.GetSecondsUntilDailyReset then s = C_DateAndTime.GetSecondsUntilDailyReset() end
-  if (type(s) ~= "number" or s <= 0) and GetQuestResetTime then s = GetQuestResetTime() end
-  s = tonumber(s) or 0
-  if s <= 0 or s > 86400 then s = s % 86400 end
-  if s <= 0 then s = 86400 end
-  return s
+  if C_DateAndTime and C_DateAndTime.GetSecondsUntilDailyReset then
+    local ok, v = pcall(C_DateAndTime.GetSecondsUntilDailyReset)
+    s = ok and ValidDaily(v)
+  end
+  if not s and GetQuestResetTime then
+    local ok, v = pcall(GetQuestResetTime)
+    s = ok and ValidDaily(v)
+  end
+  if s then
+    if db then db.dailyAt = now + s end
+    return s
+  end
+  local at = db and tonumber(db.dailyAt)
+  if at then
+    while at <= now do at = at + 86400 end
+    return at - now
+  end
+  return 86400
 end
 
 -- os.date wday: 1 = Sunday. Americas Tuesday, Europe Wednesday, Asia Thursday.
@@ -41,10 +62,17 @@ function ns.WeeklyDay()
   return REGION_DAY[Region()] or 3
 end
 
+-- true when the weekly countdown is worked out here (no weekly API, or a reset day was chosen)
+function ns.WeeklyEstimated()
+  if ((db and db.opt.weeklyDay) or 0) ~= 0 then return false end
+  return not (C_DateAndTime and C_DateAndTime.GetSecondsUntilWeeklyReset)
+end
+
 function ns.SecsWeekly()
   if ((db and db.opt.weeklyDay) or 0) == 0 and C_DateAndTime and C_DateAndTime.GetSecondsUntilWeeklyReset then
-    local s = tonumber(C_DateAndTime.GetSecondsUntilWeeklyReset())
-    if s and s > 0 then return s end
+    local ok, v = pcall(C_DateAndTime.GetSecondsUntilWeeklyReset)
+    local s = ok and tonumber(v)
+    if s and s > 0 and s <= 7 * 86400 then return s end
   end
   local now = time()
   local at = now + ns.SecsDaily()
@@ -231,6 +259,7 @@ function ns.ScanLockouts()
     end
   end
   cur.lockouts = t
+  cur.lockoutsSeen = now
 end
 
 function ns.Lockouts()
@@ -247,11 +276,20 @@ function ns.Lockouts()
   return out
 end
 
+-- Asks for the calendar. A request made while the game is still loading can be dropped, so it is
+-- asked a moment after login, again later, and whenever the holidays are looked at.
+function ns.RequestCalendar()
+  if C_Calendar and C_Calendar.OpenCalendar then pcall(C_Calendar.OpenCalendar) end
+end
+
+function ns.HasCalendar()
+  return (C_Calendar and C_Calendar.GetNumDayEvents and C_Calendar.GetDayEvent and C_DateAndTime
+    and C_DateAndTime.GetCurrentCalendarTime) and true or false
+end
+
 function ns.Holidays()
   local out = {}
-  if not (C_Calendar and C_Calendar.GetNumDayEvents and C_Calendar.GetDayEvent and C_DateAndTime and C_DateAndTime.GetCurrentCalendarTime) then
-    return out
-  end
+  if not ns.HasCalendar() then return out end
   pcall(function()
     local now = C_DateAndTime.GetCurrentCalendarTime()
     if C_Calendar.SetAbsMonth and not (CalendarFrame and CalendarFrame:IsShown()) then
@@ -309,10 +347,11 @@ f:SetScript("OnEvent", function(self, ev, a1)
     local _, class = UnitClass("player")
     cur.class = class
     cur.seen = time()
-    K.On(self, "UPDATE_INSTANCE_INFO", "CALENDAR_UPDATE_EVENT_LIST")
+    K.On(self, "UPDATE_INSTANCE_INFO", "CALENDAR_UPDATE_EVENT_LIST", "QUEST_LOG_UPDATE")
     if ns.CreateMinimap then ns.CreateMinimap() end
     if RequestRaidInfo then RequestRaidInfo() end
-    if C_Calendar and C_Calendar.OpenCalendar then pcall(C_Calendar.OpenCalendar) end
+    C_Timer.After(3, ns.RequestCalendar)
+    C_Timer.After(30, ns.RequestCalendar)
     C_Timer.After(6, function()
       ns.CheckReminders(true)
       if db.opt.loginSummary then Summary() end
@@ -323,6 +362,9 @@ f:SetScript("OnEvent", function(self, ev, a1)
     if ns.Refresh then ns.Refresh() end
   elseif ev == "CALENDAR_UPDATE_EVENT_LIST" then
     if ns.Refresh then ns.Refresh() end
+  elseif ev == "QUEST_LOG_UPDATE" then
+    -- the daily countdown becomes valid with the first quest log update on older clients
+    if not db.dailyAt then ns.SecsDaily() end
   end
 end)
 f:RegisterEvent("ADDON_LOADED")
