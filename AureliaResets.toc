@@ -9,6 +9,7 @@
 ## X-License: MIT
 ## X-Website: https://github.com/pvwvuow/aurelia-resets
 ## X-CF-Name: Reset Timers & Reminders: Aurelia
+## X-Curse-Project-ID: 1856643
 ## Category: Quests & Leveling
 
 Kit.lua
