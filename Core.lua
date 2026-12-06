@@ -27,12 +27,18 @@ function ns.SecsDaily()
 end
 
 -- os.date wday: 1 = Sunday. Americas Tuesday, Europe Wednesday, Asia Thursday.
+-- The weekday is the one on the region's own clock: Korea and Taiwan reset on Thursday morning
+-- there, which is still Wednesday in UTC. Offsets are those regions' clocks against UTC.
 local REGION_DAY = { [1] = 3, [2] = 5, [3] = 4, [4] = 5, [5] = 5 }
+local REGION_OFFSET = { [2] = 9 * 3600, [4] = 8 * 3600, [5] = 8 * 3600 }
+local function Region()
+  return GetCurrentRegion and GetCurrentRegion() or 1
+end
+
 function ns.WeeklyDay()
   local d = (db and db.opt.weeklyDay) or 0
   if d >= 1 and d <= 7 then return d end
-  local r = GetCurrentRegion and GetCurrentRegion() or 1
-  return REGION_DAY[r] or 3
+  return REGION_DAY[Region()] or 3
 end
 
 function ns.SecsWeekly()
@@ -43,9 +49,10 @@ function ns.SecsWeekly()
   local now = time()
   local at = now + ns.SecsDaily()
   local want = ns.WeeklyDay()
+  local off = REGION_OFFSET[Region()] or 0
   for k = 0, 6 do
     local t = at + k * 86400
-    if date("!*t", t).wday == want then return t - now end
+    if date("!*t", t + off).wday == want then return t - now end
   end
   return ns.SecsDaily()
 end
@@ -115,20 +122,28 @@ function ns.DeleteReminder(id)
   end
 end
 
+-- Clock reminders work on calendar days, not on 86400 seconds, so a daylight saving change
+-- never moves them by an hour.
+local function AtClock(base, dayShift, r)
+  local t = date("*t", base)
+  t.day = t.day + dayShift
+  t.hour, t.min, t.sec, t.isdst = r.hour or 0, r.min or 0, 0, nil
+  return time(t)
+end
+
 function ns.LastOccurrence(r, now)
   if r.kind == "timer" then return (r.at and r.at <= now) and r.at or nil end
   if r.kind == "dailyreset" then return ns.LastReset("daily") end
   if r.kind == "weeklyreset" then return ns.LastReset("weekly") end
-  if r.kind == "daily" or r.kind == "weekly" then
-    local t = date("*t", now)
-    t.hour, t.min, t.sec, t.isdst = r.hour or 0, r.min or 0, 0, nil
-    local occ = time(t)
-    if r.kind == "daily" then
-      if occ > now then occ = occ - 86400 end
-    else
-      occ = occ - ((t.wday - (r.wday or 1)) % 7) * 86400
-      if occ > now then occ = occ - 7 * 86400 end
-    end
+  if r.kind == "daily" then
+    local occ = AtClock(now, 0, r)
+    if occ > now then occ = AtClock(now, -1, r) end
+    return occ
+  end
+  if r.kind == "weekly" then
+    local back = (date("*t", now).wday - (r.wday or 1)) % 7
+    local occ = AtClock(now, -back, r)
+    if occ > now then occ = AtClock(now, -back - 7, r) end
     return occ
   end
   return nil
@@ -141,7 +156,7 @@ function ns.NextIn(r)
   if r.kind == "weeklyreset" then return ns.SecsWeekly() end
   local occ = ns.LastOccurrence(r, now)
   if not occ then return nil end
-  return occ + ((r.kind == "weekly") and 7 * 86400 or 86400) - now
+  return AtClock(occ, (r.kind == "weekly") and 7 or 1, r) - now
 end
 
 function ns.Describe(r)
