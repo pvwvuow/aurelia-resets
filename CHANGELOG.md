@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.2
+
+- Fixed: right after login on Classic clients the daily countdown could be wrong (the game answers
+  with a date at first). That answer is never used now and the last good one is kept.
+- Holidays: the calendar is asked again after loading, so the list no longer stays empty.
+- The Aurelia minimap button has its own gold ring and no longer raises an error while you drag it.
+
 ## 1.0.1
 
 - One round Aurelia button on the minimap (the A with the sun) for all your Aurelia addons. Hover it to see
