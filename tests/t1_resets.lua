@@ -19,8 +19,12 @@ local task = db.tasks[1]
 W.ok(not ns.TaskDone(task), "not done yet")
 ns.ToggleTask(task)
 W.ok(ns.TaskDone(task), "done after ticking")
+-- the server resets: the clock passes the reset, the next one is a day away
 W.now = W.now + W.daily + 10
+W.daily = 86400 - 10
 W.ok(not ns.TaskDone(task), "unticked by itself after the daily reset")
+ns.ToggleTask(task)
+W.ok(ns.TaskDone(task), "ticked again for the new day")
 
 -- a timer reminder fires once
 local warnings = #W.warnings
@@ -35,6 +39,7 @@ ns.CheckReminders(false)
 W.eq(#W.warnings, warnings + 1, "only once")
 
 -- a daily reminder does not fire for a time that passed before it was made
+W.now = W.now - (W.now % 60) + 30
 local t = date("*t", W.now)
 ns.AddReminder({ kind = "daily", hour = t.hour, min = t.min, text = "Daily call" })
 ns.CheckReminders(false)
@@ -42,14 +47,16 @@ W.eq(#W.warnings, warnings + 1, "no instant fire for the past")
 W.now = W.now + 86400
 ns.CheckReminders(false)
 W.eq(#W.warnings, warnings + 2, "fires the next day")
+ns.CheckReminders(false)
+W.eq(#W.warnings, warnings + 2, "and only once that day")
 
 W.eq(select(1, ns.ParseTime("18:30")), 18, "time parsing")
+W.eq(select(1, ns.ParseTime("7")), 7, "hour only")
 W.eq(ns.ParseTime("25:00"), nil, "bad time refused")
 
 -- lockouts
 W.fire("UPDATE_INSTANCE_INFO")
-local l = ns.Lockouts()
-W.eq(#l, 2, "two lockouts")
+W.eq(#ns.Lockouts(), 2, "two lockouts")
 
 -- slash
 W.slash("/resets in 5 Check the auction")
